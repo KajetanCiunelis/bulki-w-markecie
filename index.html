@@ -30,8 +30,6 @@ body{display:grid;place-items:center}
 .vignette.rot{box-shadow:inset 0 0 8cqw rgba(120,185,32,.62)}
 .vignette.hit{box-shadow:inset 0 0 12cqw rgba(195,32,20,.86)}
 .vignette.parry{box-shadow:inset 0 0 9cqw rgba(245,205,105,.75)}
-.grain{position:absolute;inset:0;pointer-events:none;z-index:2;opacity:.05;mix-blend-mode:overlay;
-  background-image:radial-gradient(rgba(255,255,255,.75) 1px,transparent 0);background-size:3px 3px}
 
 /* HUD GRACZA */
 .hud-top{position:absolute;inset:0 0 auto 0;display:flex;justify-content:space-between;align-items:flex-start;
@@ -97,15 +95,6 @@ body{display:grid;place-items:center}
 .climb-banner[hidden]{display:none}
 .climb-banner.guillotine{color:#ff8f73;border-color:#ff6b4a;animation:pulseRot .28s infinite alternate}
 
-.souls-banner{position:absolute;inset:35% 0 auto 0;z-index:5;pointer-events:none;text-align:center;
-  background:linear-gradient(90deg,transparent,rgba(5,4,4,.9) 22%,rgba(5,4,4,.9) 78%,transparent);
-  padding:1.4cqw 0;opacity:0;transform:scale(.96);transition:opacity .45s,transform .55s}
-.souls-banner.on{opacity:1;transform:scale(1)}
-.souls-banner b{display:block;font-size:4.2cqw;font-weight:700;letter-spacing:.16em;text-transform:uppercase;
-  color:#e8c87d;text-shadow:0 0 28px rgba(232,190,95,.45),0 4px 16px #000}
-.souls-banner.dead b{color:#c93828;text-shadow:0 0 28px rgba(200,40,25,.5),0 4px 16px #000}
-.souls-banner span{display:block;font-size:1.4cqw;font-style:italic;color:#cfc2ae;margin-top:.2cqw}
-
 .struggle{position:absolute;left:50%;top:62%;transform:translate(-50%,-50%);z-index:5;pointer-events:none;
   text-align:center;background:rgba(14,6,5,.9);border:1px solid rgba(230,75,55,.75);padding:.9cqw 2cqw}
 .struggle[hidden]{display:none}
@@ -113,11 +102,6 @@ body{display:grid;place-items:center}
 .struggle span{display:block;font-size:1.25cqw;font-style:italic;color:#f0ddd4;margin-bottom:.42cqw}
 .struggle-bar{width:20cqw;height:.65cqw;background:#240d0a;border:1px solid rgba(255,140,120,.45);margin:0 auto}
 .struggle-bar i{display:block;height:100%;width:25%;background:linear-gradient(90deg,#e04832,#ffd06b)}
-
-.whisper{position:absolute;left:50%;bottom:9cqw;transform:translateX(-50%);z-index:4;pointer-events:none;
-  font-size:1.68cqw;font-style:italic;color:#efe3cf;text-shadow:0 2px 12px #000,0 0 6px #000;opacity:0;white-space:nowrap}
-.whisper.on{animation:whisp 2.3s ease-out forwards}
-@keyframes whisp{0%{opacity:0;transform:translate(-50%,.5cqw)}14%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-.4cqw)}}
 
 /* Dotyk */
 .touch-ui{position:absolute;inset:auto 0 0 0;height:38cqw;pointer-events:none;z-index:4;display:none}
@@ -151,7 +135,7 @@ body{display:grid;place-items:center}
 
 /* ZWIASTUN: pasy kadru, napisy, tytuł końcowy */
 #game.cine .hud-top,#game.cine .sys-btns,#game.cine .touch-ui,#game.cine .rot-wrap,#game.cine .boss-hud,
-#game.cine .climb-banner,#game.cine .whisper,#game.cine .souls-banner{display:none}
+#game.cine .climb-banner{display:none}
 .cine-bars{position:absolute;inset:0;pointer-events:none;z-index:5;display:none}
 #game.cine .cine-bars{display:block}
 .cine-bars::before,.cine-bars::after{content:"";position:absolute;left:0;right:0;height:9.5%;background:#000}
@@ -208,7 +192,6 @@ body{display:grid;place-items:center}
 <div id="game">
   <canvas id="stage" aria-label="Gablota z pieczywem"></canvas>
   <div class="vignette" id="vignette"></div>
-  <div class="grain"></div>
 
   <!-- HUD -->
   <div class="hud-top">
@@ -249,15 +232,13 @@ body{display:grid;place-items:center}
     <div class="boss-posture"><i id="bossPostI"></i></div>
   </div>
 
-  <div class="souls-banner" id="soulsBanner"><b id="sbTitle"></b><span id="sbSub"></span></div>
 
   <div class="struggle" id="struggleBox" hidden>
-    <b id="struggleTitle">PRZYCIŚNIĘTA DŁONIĄ!</b>
+    <b id="struggleTitle">PRZYCIŚNIĘTA!</b>
     <span id="struggleHint">Wyrywaj się: SPACJA / LPM / J!</span>
     <div class="struggle-bar"><i id="struggleI"></i></div>
   </div>
 
-  <div class="whisper" id="whisper"></div>
   <div class="fx-layer" id="fxLayer"></div>
   <div class="cine-bars"></div>
   <div class="cine-cap" id="cineCap"></div>

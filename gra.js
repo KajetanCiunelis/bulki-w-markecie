@@ -124,8 +124,6 @@
       zombieCap: 5,
       spawnsBloater: false,
       hands: [{ portrait: 'baba_halina.png', style: 'halina', comp: 1, sleeveCol: 0x3d2a1e, nailCol: 0x7a1626 }],
-      introWhisper: '„Siódma zero dwie… wymacam najświeższe zanim inni przyjdą…”',
-      defeatWhisper: '„Tfu! Połamałam paznokieć na tych kamieniach!”'
     },
     {
       hour: '09:30 DOSTAWA ŚWIEŻEGO PIECZYWA',
@@ -136,8 +134,6 @@
       zombieCap: 7,
       spawnsBloater: true,
       hands: [{ portrait: 'baba_bozena.png', style: 'bozena', comp: 0, sleeveCol: 0x263138, nailCol: 0x631929 }],
-      introWhisper: '„Te ze spodu są świeższe… pomacam każdą po kolei!”',
-      defeatWhisper: '„Kierowniku! Ta bułka mnie ugryzła!”'
     },
     {
       hour: '11:15 SZTURM PO MSZY',
@@ -148,8 +144,6 @@
       zombieCap: 9,
       spawnsBloater: true,
       hands: [{ portrait: 'baba_jadwiga.png', style: 'jadwiga', comp: 2, sleeveCol: 0x292b22, nailCol: 0x85742c }],
-      introWhisper: '„Widzę cię, malutka… nie uciekniesz przede mną…”',
-      defeatWhisper: '„Aaa! Klapka przytrzasnęła mi obrączkę!”'
     },
     {
       hour: '14:00 ŻÓŁTA NAKLEJKA -50%',
@@ -163,8 +157,6 @@
         { portrait: 'baba_halina.png', style: 'halina', comp: 0, sleeveCol: 0x3d2a1e, nailCol: 0x7a1626 },
         { portrait: 'baba_jadwiga.png', style: 'jadwiga', comp: 2, sleeveCol: 0x292b22, nailCol: 0x85742c, armSide: -1 }
       ],
-      introWhisper: '„Jadziu, nagarniaj z lewej, ja maczam z prawej!”',
-      defeatWhisper: '„Uciekaj Jadziu, ten dział pieczywa jest przeklęty!”'
     }
   ];
 
@@ -177,9 +169,8 @@
   const rotWrap = $('rotWrap'), rotLbl = $('rotLbl'), rotI = $('rotI');
   const bossHud = $('bossHud'), bossNameEl = $('bossName'), bossSubEl = $('bossSub');
   const bossHpI = $('bossHpI'), bossPostI = $('bossPostI');
-  const climbBanner = $('climbBanner'), soulsBanner = $('soulsBanner');
-  const sbTitle = $('sbTitle'), sbSub = $('sbSub');
-  const struggleBox = $('struggleBox'), struggleI = $('struggleI'), whisperEl = $('whisper');
+  const climbBanner = $('climbBanner');
+  const struggleBox = $('struggleBox'), struggleI = $('struggleI');
   const struggleTitle = $('struggleTitle'), struggleHint = $('struggleHint');
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -210,22 +201,6 @@
 
   applyModeUI();
   updateBestUI();
-
-  function whisper(msg) {
-    whisperEl.className = 'whisper';
-    void whisperEl.offsetWidth;
-    whisperEl.textContent = msg;
-    whisperEl.className = 'whisper on';
-  }
-
-  let bannerTimeout = null;
-  function showSoulsBanner(title, sub = '', isDead = false) {
-    sbTitle.textContent = title;
-    sbSub.textContent = sub;
-    soulsBanner.className = 'souls-banner on' + (isDead ? ' dead' : '');
-    clearTimeout(bannerTimeout);
-    bannerTimeout = setTimeout(() => { soulsBanner.className = 'souls-banner'; }, 2800);
-  }
 
   /* ==================== WEB AUDIO ==================== */
   let actx = null, muted = false, humGain = null, heartTimer = 0;
@@ -354,7 +329,7 @@
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.03;
 
@@ -365,9 +340,13 @@
   const camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 60);
   camera.position.set(0.4, 3.55, 9.1);
 
+  // Rozdzielczość renderu: maks. 1.5× (na telefonie 1.25×), a gdy przeglądarka nie nadąża, gra sama ją obniża
+  const DPR_CAP = Math.min(window.devicePixelRatio || 1, MOBILE ? 1.25 : 1.5);
+  const DPR_MIN = 0.7;
+  let dprNow = DPR_CAP;
   function onResize() {
     const rect = gameEl.getBoundingClientRect();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(dprNow);
     renderer.setSize(Math.max(1, rect.width), Math.max(1, rect.height), false);
     camera.aspect = 16 / 9;
     camera.updateProjectionMatrix();
@@ -375,7 +354,7 @@
   window.addEventListener('resize', onResize);
   onResize();
 
-  scene.add(new THREE.HemisphereLight(0x557570, 0x21140b, 0.52));
+  scene.add(new THREE.HemisphereLight(0x6a8078, 0x2a1a0e, 0.7));   // zastępuje też dawne światło od przodu
   const aisleLight = new THREE.DirectionalLight(0x9fd1c4, 0.85);
   aisleLight.position.set(0, 7.5, -8.5);
   scene.add(aisleLight);
@@ -400,9 +379,6 @@
   });
 
 
-  const frontFill = new THREE.PointLight(0xffe0b2, 0.6, 14, 0);
-  frontFill.position.set(0.5, 2.9, 7.0);
-  scene.add(frontFill);
 
   /* ==================== MAPA OTOCZENIA (POŁYSK STALI, PLEKSI I ZŁOTA) ==================== */
   // Bez envMap metal w Three.js wychodzi szary i martwy. Robimy małe „studio” z lamp i listew LED
@@ -715,8 +691,7 @@
       p.t += dt;
       if (p.t >= p.dur) { p.alive = false; p.el.className = 'pop'; continue; }
       popVec.set(p.x, p.y + p.t * 0.9, p.z).project(camera);
-      p.el.style.left = ((popVec.x * 0.5 + 0.5) * w).toFixed(1) + 'px';
-      p.el.style.top = ((-popVec.y * 0.5 + 0.5) * h).toFixed(1) + 'px';
+      p.el.style.translate = `${((popVec.x * 0.5 + 0.5) * w).toFixed(1)}px ${((-popVec.y * 0.5 + 0.5) * h).toFixed(1)}px`;
     }
   }
   function clearPops() { popPool.forEach(p => { p.alive = false; p.el.className = 'pop'; }); }
@@ -1305,18 +1280,18 @@
         P.tex[n] = t;
       });
       // śródręcze (grzbiet dłoni z knykciami po prawej stronie rysunku → do przodu, +Z)
-      P.geo.palm = inflatePainted(imgs['srodrecze.png'], { len: 1.35, wid: 1.3, thick: 0.3, res: 64, flat: 0.5 });
+      P.geo.palm = inflatePainted(imgs['srodrecze.png'], { len: 1.35, wid: 1.3, thick: 0.3, res: 46, flat: 0.5 });
       P.geo.palm.translate(0, 0, -0.675);
       // palec ze szponem w trzech członach; wersja z pierścionkiem (obrączka namalowana u nasady) i bez
       const fingerSegs = (s) => [[s, 0.43, s], [0.37, 0.73, 0.40], [0.67, 1.0, 0.70]].map(([a, b, j]) =>
-        inflatePainted(imgs['palec_szpon.png'], { crop: [a, 0, b, 1], len: 1, wid: 0.35, thick: 0.13, res: 40, flat: 0.6, u0ref: j }));
+        inflatePainted(imgs['palec_szpon.png'], { crop: [a, 0, b, 1], len: 1, wid: 0.35, thick: 0.13, res: 30, flat: 0.6, u0ref: j }));
       P.geo.fingerRing = fingerSegs(0.0);
       P.geo.finger = fingerSegs(0.13);
       P.geo.thumb = [[0, 0.42, 0], [0.36, 0.72, 0.39], [0.66, 1.0, 0.69]].map(([a, b, j]) =>
-        inflatePainted(imgs['kciuk_szpon.png'], { crop: [a, 0, b, 1], len: 1, wid: 0.56, thick: 0.16, res: 40, flat: 0.6, u0ref: j }));
+        inflatePainted(imgs['kciuk_szpon.png'], { crop: [a, 0, b, 1], len: 1, wid: 0.56, thick: 0.16, res: 30, flat: 0.6, u0ref: j }));
       // rękaw: przedramię z mankietem i kikutem nadgarstka (koniec y = 1), ramię z samego płaszcza
-      P.geo.foreArm = inflatePainted(imgs['przedramie.png'], { frame: 'arm', len: 1, wid: 1.0, thick: 0.34, res: 56, flat: 0.55 });
-      P.geo.upperArm = inflatePainted(imgs['przedramie.png'], { frame: 'arm', crop: [0, 0, 0.5, 1], len: 2, wid: 1.12, thick: 0.4, res: 48, flat: 0.55 });
+      P.geo.foreArm = inflatePainted(imgs['przedramie.png'], { frame: 'arm', len: 1, wid: 1.0, thick: 0.34, res: 38, flat: 0.55 });
+      P.geo.upperArm = inflatePainted(imgs['przedramie.png'], { frame: 'arm', crop: [0, 0, 0.5, 1], len: 2, wid: 1.12, thick: 0.4, res: 32, flat: 0.55 });
       P.ready = true;
     });
     return P;
@@ -1644,7 +1619,7 @@
 
   /* ==================== MODELE 3D 4 KLAS PIECZYWA ==================== */
   function buildKaiserGeo(radius = 0.48) {
-    const geo = new THREE.SphereGeometry(radius, 28, 20);
+    const geo = new THREE.SphereGeometry(radius, 22, 15);
     const pos = geo.attributes.position;
     const cols = new Float32Array(pos.count * 3);
     const c1 = new THREE.Color(0xcd7b24), c2 = new THREE.Color(0x853d0c), c3 = new THREE.Color(0xebc37a);
@@ -1886,7 +1861,6 @@
       // Opuchlak wybucha chmurą Starobabu przy śmierci
       if (b.bloater && Math.hypot(player.x - b.x, player.z - b.z) < 1.65 && player.iframes <= 0) {
         addRotBuildup(30);
-        whisper('Opuchlak pękł chmurą zarodników Starobabu!');
       }
 
       dropSoulCrumbs(b.x, 0.4, b.z, b.bloater ? 38 : 24, b.bloater ? 5 : 3);
@@ -1934,7 +1908,6 @@
             damageBoss(22, 44, true, h);
             dropSoulCrumbs(tipX, tipY, tg.baseZ, 24, 3);
             popText(tipX, tipY + 0.4, tg.baseZ, 'SZCZYPCE!', 'gold');
-            whisper('Trzask szczypcami po knykciach!');
             tg.velZ *= -0.5;
             break;
           }
@@ -2049,7 +2022,6 @@
     bossSubEl.textContent = 'MACA NIEŚMIAŁO PIECZYWO NA PÓŁCE';
     bossHud.hidden = false;
     bossHud.hidden = false;
-    whisper('Ktoś nieśmiało sięga do gabloty…');
   }
 
   function clearBossHands() {
@@ -2078,10 +2050,8 @@
     if (!bossState || bossState.provoked) return;
     bossState.provoked = true;
     bossSubEl.textContent = bossState.cfg.sub.split('• ').pop();
-    showSoulsBanner('RUCH OPORU', byHit ? 'Kajzerka nie pozwala na macanie' : 'Kajzerka nie będzie patrzeć, jak inne padają ofiarami starobabu', false);
     sfx.stagger();
     camShake = Math.max(camShake, 0.3);
-    whisper(bossState.cfg.introWhisper);
     bossState.hands.forEach(h => { if (h.phase === 'shy') { if (h.shyTarget) h.shyTarget.held = false; h.shyTarget = null; h.rig.tremor = 0; chooseNextHandMove(h); } });
   }
 
@@ -2116,7 +2086,6 @@
       camShake = Math.max(camShake, 0.45);
       popText(px, py + 0.7, pz, 'PRZEŁAMANIE!', 'break');
       dropSoulCrumbs(player.x, 0.5, player.z, 35, 4);
-      whisper('Postawa przełamana! Łapa leży na deskach, wbiegnij po niej na klapkę.');
       bossState.hands.forEach(h => {
         if (!['guillotined', 'intro', 'grab_hold', 'shy'].includes(h.phase)) {
           flaps[h.comp].targetAngle = -1.26;
@@ -2157,7 +2126,6 @@
     dropSoulCrumbs(COMP_CX[compIdx], 0.8, -0.5, 75, 6);
     popText(COMP_CX[compIdx], 2.6, -1.2, 'GILOTYNA!', 'break');
     popText(COMP_CX[compIdx] + 0.5, 2.0, -1.2, String(Math.round(hugeDmg)), 'big');
-    whisper('Klapka-gilotyna! Pleksi gruchnęło w kościsty nadgarstek.');
 
     if (targetHand) {
       targetHand.phase = 'guillotined';
@@ -2234,7 +2202,6 @@
     player.rot = clamp(player.rot + amount / resist, 0, 100);
     if (player.rot >= 100) {
       player.rotActiveTimer = TUNING.rotActiveDur;
-      showSoulsBanner('ZAKAŻENIE STAROBABEM', 'Użyj Gorącej Pary [Q], by wypalić zarazę', true);
     }
   }
 
@@ -2342,7 +2309,6 @@
     });
     flaps[comp].targetAngle = -1.26;
     noise(0.4, 0.05, 300, 1.2);
-    whisper('Baba wsadza drugą rękę do sąsiedniej gablotki!');
   }
   function enterHand(h) {
     h.phase = 'enter'; h.timer = 0;
@@ -2778,8 +2744,8 @@
                 player.grabbedBy = h; player.struggle = TUNING.grabStart;
                 player.onHand = null; player.onFlap = -1;
                 h.phase = 'grab_hold'; h.timer = 0; h.pinInfT = 0.5;
-                struggleTitle.textContent = 'PRZYCIŚNIĘTA DŁONIĄ!';
-                struggleHint.textContent = 'Wyrywaj się: SPACJA / LPM / J, zanim zarazi sąsiadki!';
+                struggleTitle.textContent = 'PRZYCIŚNIĘTA!';
+                struggleHint.textContent = 'Stukaj: SPACJA / LPM / J';
                 struggleBox.hidden = false; sfx.palmSlam();
               }
             }
@@ -2851,27 +2817,13 @@
     if (player.glued > 0) {
       climbBanner.hidden = false;
       climbBanner.className = 'climb-banner guillotine';
-      climbBanner.textContent = 'OPLUTA FLEGMĄ! Stukaj [SPACJA / J], żeby się odkleić, zanim baba wymaca sąsiadki';
-    } else if (!bossState.provoked) {
-      climbBanner.hidden = false;
-      climbBanner.className = 'climb-banner';
-      climbBanner.textContent = 'Baba nieśmiało maca bułki i zaraża je starobabem. Uderz łapę [LPM / J], zanim zarazi kolejne!';
+      climbBanner.textContent = 'STUKAJ [SPACJA / J], ŻEBY SIĘ ODKLEIĆ';
     } else if (player.leap) {
       climbBanner.hidden = true;
     } else if (player.onFlap >= 0) {
       climbBanner.hidden = false;
       climbBanner.className = 'climb-banner guillotine';
-      climbBanner.textContent = 'Teraz! CIOS [LPM / J] albo SKOK zrzuca klapkę-gilotynę na nadgarstek';
-    } else if (player.onHand) {
-      climbBanner.hidden = false;
-      climbBanner.className = 'climb-banner guillotine';
-      climbBanner.textContent = 'Biegnij w górę rękawa [W], na górze skok na klapkę sam się wykona';
-    } else if (anyClimb) {
-      climbBanner.hidden = false;
-      climbBanner.className = 'climb-banner';
-      climbBanner.textContent = anyClimb.phase === 'fist_recover'
-        ? 'Łapa leży na deskach: wbiegnij po rękawie na klapkę-gilotynę!'
-        : 'Postawa przełamana! Wbiegnij po łapie na klapkę-gilotynę!';
+      climbBanner.textContent = 'CIOS [LPM / J]: ZRZUĆ KLAPKĘ';
     } else {
       climbBanner.hidden = true;
     }
@@ -2883,7 +2835,6 @@
     struggleBox.hidden = true;
     player.iframes = 0.8;
     player.vy = 4.2; player.vz = 2.0; player.onGround = false; player.squash = 1.3;
-    whisper('Baba puściła Kajzerkę… ale sąsiadki już łapią starobab.');
     chooseNextHandMove(h);
   }
 
@@ -2904,8 +2855,6 @@
     babasDriven++;
     player.steamCharges = Math.min(player.maxSteam, player.steamCharges + 1);
     sfx.victory();
-    whisper(`${defeatedCfg.defeatWhisper} (+${reward} Okruchów, +1 Para)`);
-    showSoulsBanner('KLIENTKA ODPĘDZONA', defeatedCfg.title, false);
 
     setTimeout(() => {
       if (state !== 'play') return;
@@ -2919,7 +2868,6 @@
         const k = (Math.random() * 3) | 0;
         spawnShelfBun(k, COMP_CX[k] + rand(-1.3, 1.3), rand(-1.2, 1.3), true, false);
       }
-      if (n > 0) whisper('Dostawa! Na półkę spadają świeże bułki.');
     }, 2400);
   }
 
@@ -2941,7 +2889,6 @@
       player.onGround = false;
       sfx.roll();
       if (h) chooseNextHandMove(h);
-      whisper('Wyrwałaś się spod dłoni!');
     }
   }
 
@@ -3111,7 +3058,6 @@
         damageZombie(b, 20, (b.x - player.x) * 3, (b.z - player.z) * 3);
       }
     });
-    whisper('Obłok Mąki oślepił okulary baby!');
   }
 
   // Wysokość środka bułki stojącej w danym miejscu (podłoga + 0.36)
@@ -3239,7 +3185,6 @@
         spawnBurst(player.x, player.y + 0.25, player.z, 0xffe8b0, 12);
         spawnPuff(player.x, player.y + 0.2, player.z, 0x6a6660, 10, 0.4, 0.6, 1.1, 1.0);
         popText(player.x, player.y + 1.0, player.z, '+' + healAmt, 'heal');
-        whisper(`Gorąca para (+${healAmt} Chrupkości)!`);
       }
     }
     if (qSkill) { qSkill = false; performClassSkill(); }
@@ -3275,7 +3220,6 @@
         player.squash = 0.6;
         sfx.land(1);
         spawnSparks(player.x, player.y - 0.2, player.z, 6, 0xffe08a, 2, 2);
-        whisper('Na krawędzi klapki! Uderz [LPM / J], by zrzucić gilotynę.');
       }
     } else if (player.onFlap >= 0) {
       const f = flaps[player.onFlap];
@@ -4085,7 +4029,6 @@
     struggleBox.hidden = true;
 
     state = 'play';
-    whisper('07:00. Krata idzie w górę. Broń półki do zamknięcia sklepu.');
   }
 
   function togglePause() {
@@ -4114,13 +4057,11 @@
       $('overDesc').textContent = `Świeże bułki na półce: ${fresh}. ${stats}`;
     } else if (result === 'shelf') {
       tone(110, 1.2, 'sawtooth', 0.1, 40);
-      showSoulsBanner('PÓŁKA STRACONA', 'Starobab dopadł ostatnią świeżą bułkę', true);
       $('overKicker').textContent = `${shiftClock()} • PIĘKNO ZNISZCZONE BEZ SKRUCHY`;
       $('overTitle').textContent = 'Wszystkie bułki wymacane';
       $('overDesc').textContent = `Na półce nie została ani jedna świeża bułka. ${stats}`;
     } else {
       tone(125, 1.0, 'sawtooth', 0.1, 44);
-      showSoulsBanner('WYMIĘTOLONA NA GNIOTA', 'Ruch oporu traci bojowniczkę', true);
       $('overKicker').textContent = `${shiftClock()} • PIĘKNO ZNISZCZONE BEZ SKRUCHY`;
       $('overTitle').textContent = 'Wymiętolona na gniota';
       $('overDesc').textContent = `Kajzerka padła o ${shiftClock()}. Świeże bułki na półce: ${fresh}. ${stats}`;
@@ -4132,28 +4073,27 @@
     $('overScreen').hidden = false;
   }
 
+  // HUD: do DOM piszemy tylko, gdy wartość się zmieniła (każdy zapis to przeliczenie strony)
+  function setText(el, v) { if (el._v !== v) { el._v = v; el.textContent = v; } }
+  function setBar(el, frac) { const v = (clamp(frac, 0, 1) * 100).toFixed(1); if (el._w !== v) { el._w = v; el.style.width = v + '%'; } }
+  function setCls(el, cls, on) { if (el.classList.contains(cls) !== on) el.classList.toggle(cls, on); }
   function updateHUD() {
-    hpI.style.width = `${clamp((player.hp / player.maxHp) * 100, 0, 100).toFixed(1)}%`;
-    stI.style.width = `${clamp((player.stamina / player.maxStamina) * 100, 0, 100).toFixed(1)}%`;
-
-    steamCnt.textContent = `×${player.steamCharges}`;
-    steamSlot.classList.toggle('cd', player.steamCharges <= 0);
-
-    skillNameEl.textContent = player.skillCd > 0 ? `${player.skillCd.toFixed(1)}s` : player.cls.skillName;
-    skillSlot.classList.toggle('cd', player.skillCd > 0 || player.stamina < player.cls.skillCost);
-
-    crumbsTxt.textContent = player.crumbs;
-    buildTag.textContent = `ZEGAR ${shiftClock()} • ZAMKNIĘCIE 21:00`;
-    zombTag.textContent = `ŚWIEŻE BUŁKI: ${freshBunCount()} • GNIOTY: ${liveZombieCount()}`;
-
-    rotWrap.classList.toggle('on', player.rot > 1 || player.rotActiveTimer > 0);
-    rotLbl.classList.toggle('active', player.rotActiveTimer > 0);
-    rotLbl.textContent = player.rotActiveTimer > 0 ? '⚠ ZAKAŻENIE STAROBABEM!' : 'BAKTERIA STAROBABU';
-    rotI.style.width = `${clamp(player.rot, 0, 100).toFixed(1)}%`;
-
+    setBar(hpI, player.hp / player.maxHp);
+    setBar(stI, player.stamina / player.maxStamina);
+    setText(steamCnt, `×${player.steamCharges}`);
+    setCls(steamSlot, 'cd', player.steamCharges <= 0);
+    setText(skillNameEl, player.skillCd > 0 ? `${player.skillCd.toFixed(1)}s` : player.cls.skillName);
+    setCls(skillSlot, 'cd', player.skillCd > 0 || player.stamina < player.cls.skillCost);
+    setText(crumbsTxt, String(player.crumbs));
+    setText(buildTag, `ZEGAR ${shiftClock()} • ZAMKNIĘCIE 21:00`);
+    setText(zombTag, `ŚWIEŻE BUŁKI: ${freshBunCount()} • GNIOTY: ${liveZombieCount()}`);
+    setCls(rotWrap, 'on', player.rot > 1 || player.rotActiveTimer > 0);
+    setCls(rotLbl, 'active', player.rotActiveTimer > 0);
+    setText(rotLbl, player.rotActiveTimer > 0 ? '⚠ ZAKAŻENIE STAROBABEM!' : 'BAKTERIA STAROBABU');
+    setBar(rotI, player.rot / 100);
     if (bossState) {
-      bossHpI.style.width = `${clamp((bossState.hp / bossState.maxHp) * 100, 0, 100).toFixed(1)}%`;
-      bossPostI.style.width = `${clamp((bossState.posture / bossState.maxPosture) * 100, 0, 100).toFixed(1)}%`;
+      setBar(bossHpI, bossState.hp / bossState.maxHp);
+      setBar(bossPostI, bossState.posture / bossState.maxPosture);
     }
   }
 
@@ -4212,7 +4152,18 @@
   }
 
 
+  let perfAcc = 0, perfN = 0;
+  function tunePixelRatio(rawDt) {
+    if (document.hidden || rawDt > 1) return;   // karta w tle albo przycięcie przy ładowaniu: nie liczymy
+    perfAcc += rawDt; perfN++;
+    if (perfAcc < 2) return;
+    const avg = perfAcc / perfN;
+    perfAcc = 0; perfN = 0;
+    if (avg > 1 / 45 && dprNow > DPR_MIN) { dprNow = Math.max(DPR_MIN, dprNow - 0.2); onResize(); }
+    else if (avg < 1 / 57 && dprNow < DPR_CAP) { dprNow = Math.min(DPR_CAP, dprNow + 0.1); onResize(); }
+  }
   function frame(now) {
+    tunePixelRatio((now - lastT) / 1000);
     const rdt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
     fpsFrames++;
@@ -4328,7 +4279,7 @@
       key(code, down) {
         window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
       },
-      mem() { return { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs.length, calls: renderer.info.render.calls }; },
+      mem() { return { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs.length, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, pixelRatio: renderer.getPixelRatio(), lights: (() => { let n = 0; scene.traverse(o => { if (o.isLight) n++; }); return n; })() }; },
       fps(sec = 3) {
         const f0 = fpsFrames, t0 = performance.now();
         return new Promise(res => setTimeout(() => res(((fpsFrames - f0) * 1000 / (performance.now() - t0)).toFixed(1)), sec * 1000));
