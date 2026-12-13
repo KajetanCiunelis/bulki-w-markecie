@@ -68,7 +68,9 @@
     spreadCd: 3.0,           // co ile sekund jedno zombie może zarazić czystą bułkę, o którą się otrze
     maxBuns: 46,             // limit bułek na półkach (z dosypywaniem)
     // Nieśmiałe macanie na początku godziny: walka rusza, gdy tyle bułek wstanie jako zombie (albo po ciosie w łapę)
-    shyVictims: 3
+    shyVictims: 3,
+    // Leczenie bułek: Obłok Mąki odkaża inkubujące, Gorąca Para przywraca do zdrowia także zombie
+    flourCureR: 2.6, steamCureR: 2.3
   };
 
   // Krzywa trudności w ciągu zmiany: klatki kluczowe o 07:00, ok. 11:40, 16:20 i 21:00, pomiędzy płynnie
@@ -182,8 +184,10 @@
     return t * t * (3 - 2 * t);
   };
 
-  let bestShift = 0;
+  const BEST_SAVED_KEY = 'szlam-gry:bulki-w-markecie:najwiecej-uratowanych';   // świeże bułki o 21:00 w najlepszym biegu
+  let bestShift = 0, bestSaved = 0;
   try { bestShift = parseFloat(localStorage.getItem(BEST_KEY) || '0') || 0; } catch (e) {}
+  try { bestSaved = parseInt(localStorage.getItem(BEST_SAVED_KEY) || '0', 10) || 0; } catch (e) {}
   function clockAt(sec) {
     const mins = Math.floor(7 * 60 + Math.min(1, sec / TUNING.shiftSeconds) * 14 * 60);
     return String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
@@ -193,11 +197,8 @@
     gameEl.classList.toggle('mobile', MOBILE);
     $('modeB').textContent = MOBILE ? 'TRYB: DOTYK' : 'TRYB: KOMPUTER';
   }
-  function updateBestUI() {
-    $('bestTxt').textContent = bestShift >= TUNING.shiftSeconds
-      ? 'REKORD: PÓŁKA OBRONIONA DO ZAMKNIĘCIA (21:00)'
-      : bestShift > 0 ? `REKORD: PÓŁKA PRZETRWAŁA DO ${clockAt(bestShift)}` : '';
-  }
+  function updateBestUI() { $('bestTxt').textContent = bestLine(); }
+
 
   applyModeUI();
   updateBestUI();
@@ -1845,6 +1846,23 @@
     return true;
   }
 
+  // Zarażona bułka wraca do zdrowia: znika babie DNA, oczy gasną, liczy się znowu jako świeża
+  function cureBun(b) {
+    if (!isHostile(b)) return false;
+    b.state = 'clean'; b.timer = 0; b.shiver = 0; b.windup = 0; b.crouch = 1; b.flash = 0; b.overWall = false;
+    b.mesh.material = BUN_CLEAN_MAT;
+    b.mesh.scale.set(1, 1, 1);
+    b.zEyes.visible = false; b.stain.visible = false;
+    b.zEyes.children.forEach(e => { e.material = b.eyeMat; });
+    b.hp = b.bloater ? HT().zHp + 18 : HT().zHp;
+    b.comp = compOf(b.x);
+    pushBun(b, 0, 2.2, 0);
+    spawnBurst(b.x, 0.5, b.z, 0xfff2c8, 10, 1.8);
+    spawnSparks(b.x, 0.5, b.z, 6, 0xfff0b0, 2, 2.5);
+    popText(b.x, 1.0, b.z, 'OCALONA', 'heal');
+    return true;
+  }
+
   function damageZombie(b, dmg, kx, kz) {
     if (!isHostile(b)) return;
     b.hp -= dmg;
@@ -1879,7 +1897,7 @@
 
   /* ==================== PUŁAPKI ARENY: SZCZYPCE NA ŻYŁCE, FALE, OKRUCHY ==================== */
   let currentBossIdx = 0;
-  let encounterIdx = 0, nextBabaT = 2.5, babasDriven = 0, shelfLostT = 0;
+  let encounterIdx = 0, nextBabaT = 2.5, babasDriven = 0;
   let bossState = null;
   let zombiesSlain = 0;
   let hitStop = 0;
@@ -2340,9 +2358,6 @@
         spawnShelfBun(k, COMP_CX[k] + rand(-1.2, 1.2), rand(-1.1, 1.2), true, shiftHeat() > 0.12 && Math.random() < 0.3);
       }
     }
-    // półka stracona: ani jednej świeżej bułki przez 2 s
-    if (freshBunCount() === 0) { shelfLostT += dt; if (shelfLostT > 2) triggerGameOver('shelf'); }
-    else shelfLostT = 0;
   }
 
   function updateBoss(dt, elapsed) {
@@ -3054,9 +3069,9 @@
     spawnPuff(player.x, player.y + 0.3, player.z, 0x8a857a, 14, 1.0, 1.1, 1.6, 0.6);
     if (bossState) bossState.blindTimer = 3.6;
     bunsAndZombies.forEach(b => {
-      if (isHostile(b) && Math.hypot(b.x - player.x, b.z - player.z) < 2.5) {
-        damageZombie(b, 20, (b.x - player.x) * 3, (b.z - player.z) * 3);
-      }
+      const d = Math.hypot(b.x - player.x, b.z - player.z);
+      if (b.state === 'incubating' && d < TUNING.flourCureR) cureBun(b);   // mąka odkaża, zanim zaraza się rozwinie
+      else if (isHostile(b) && d < 2.5) damageZombie(b, 20, (b.x - player.x) * 3, (b.z - player.z) * 3);
     });
   }
 
@@ -3175,8 +3190,12 @@
 
     if (qSteam) {
       qSteam = false;
-      if (player.steamCharges > 0 && (player.hp < player.maxHp || player.rot > 0 || player.rotActiveTimer > 0)) {
+      const sick = bunsAndZombies.filter(b => isHostile(b) && Math.hypot(b.x - player.x, b.z - player.z) < TUNING.steamCureR);
+      if (player.steamCharges > 0 && (player.hp < player.maxHp || player.rot > 0 || player.rotActiveTimer > 0 || sick.length)) {
         player.steamCharges--;
+        let cured = 0;
+        sick.forEach(b => { if (cureBun(b)) cured++; });
+        if (cured) { tone(523, 0.3, 'sine', 0.05, 784); spawnPuff(player.x, 0.4, player.z, 0x6a6660, 14, TUNING.steamCureR * 0.6, 0.8, 1.3, 0.8); }
         const healAmt = TUNING.steamHeal;
         player.hp = Math.min(player.maxHp, player.hp + healAmt);
         player.rot = 0; player.rotActiveTimer = 0;
@@ -3435,6 +3454,7 @@
       const b = bunsAndZombies[i];
       b.flash = Math.max(0, b.flash - dt);
       b.hopT = Math.max(0, b.hopT - dt);
+      b.leapT = Math.max(0, (b.leapT || 0) - dt);
       b.spreadT = Math.max(0, (b.spreadT || 0) - dt);
 
       if (b.state === 'incubating') {
@@ -3475,6 +3495,17 @@
             }
           }
         } else if (b.grounded) {
+          // zarażona bułka przeskakuje przegrodę, żeby dopaść Kajzerkę w sąsiedniej gablotce
+          const pcz = compOf(player.x);
+          if (pcz !== b.comp && b.hopT <= 0) {
+            const wallX = pcz > b.comp ? DIV_X[b.comp] : DIV_X[b.comp - 1];
+            if (Math.abs(b.x - wallX) < 0.85) {
+              pushBun(b, Math.sign(wallX - b.x) * 3.4 - b.vx, 6.3, -b.vz * 0.5);
+              b.hopT = 0.9; b.spin = Math.sign(wallX - b.x) * 7;
+              b.overWall = true; b.leapT = 0.2;      // od wybicia do lądowania przegroda go nie zatrzymuje
+              tone(180, 0.18, 'sawtooth', 0.03, 320);
+            }
+          }
           b.vx += tx * zSpd * dt * 7 * push;
           b.vz += tz * zSpd * dt * 7 * push;
           // podskoki kuśtykającego gniota (fizyczne, nie animacja)
@@ -3506,10 +3537,14 @@
       const fr = b.grounded ? (b.state === 'zombie' ? 5.5 : 1.8) : 0.15;
       const k = Math.exp(-fr * dt);
       b.vx *= k; b.vz *= k;
-      // bułka zostaje w swojej gablotce: przegrody są dla niej ścianą
-      const minX = compMinX(b.comp, 0.36), maxX = compMaxX(b.comp, 0.36);
-      if (b.x < minX) { b.x = minX; b.vx = Math.abs(b.vx) * 0.4; }
-      if (b.x > maxX) { b.x = maxX; b.vx = -Math.abs(b.vx) * 0.4; }
+      // bułka zostaje w swojej gablotce: przegrody są dla niej ścianą (zombie może je przeskoczyć)
+      // po przeskoku: wylądowała, więc należy do gablotki, w której stoi
+      if (b.overWall && ((b.grounded && b.leapT <= 0) || b.state !== 'zombie')) { b.comp = compOf(b.x); b.overWall = false; }
+      if (!b.overWall) {
+        const minX = compMinX(b.comp, 0.36), maxX = compMaxX(b.comp, 0.36);
+        if (b.x < minX) { b.x = minX; b.vx = Math.abs(b.vx) * 0.4; }
+        if (b.x > maxX) { b.x = maxX; b.vx = -Math.abs(b.vx) * 0.4; }
+      }
       const zl = TRAY_HALF_D - 0.45;
       if (b.z < -zl) { b.z = -zl; b.vz = Math.abs(b.vz) * 0.4; }
       if (b.z > zl) { b.z = zl; b.vz = -Math.abs(b.vz) * 0.4; }
@@ -3551,7 +3586,7 @@
     }
     // po zderzeniach jeszcze raz pilnujemy przegród
     for (const b of bunsAndZombies) {
-      if (b.sleep) continue;
+      if (b.sleep || b.overWall) continue;
       b.x = clamp(b.x, compMinX(b.comp, 0.36), compMaxX(b.comp, 0.36));
     }
     // górka traci podporę: śpiąca bułka w powietrzu budzi się i spada
@@ -4017,7 +4052,7 @@
     elapsed = 0;
     clearBossHands();
     bossHud.hidden = true;
-    shiftT = 0; encounterIdx = 0; nextBabaT = 2.5; babasDriven = 0; shelfLostT = 0; reinforceTimer = 11;
+    shiftT = 0; encounterIdx = 0; nextBabaT = 2.5; babasDriven = 0; reinforceTimer = 11;
     player.glued = 0;
     puddles.forEach(pd => { pd.alive = false; pd.mesh.visible = false; });
     phlegm.alive = false; phlegm.mesh.visible = false;
@@ -4036,7 +4071,11 @@
     else if (state === 'pause') { state = 'play'; $('pauseScreen').hidden = true; }
   }
 
-  // koniec zmiany: true = 21:00 i półka obroniona, 'shelf' = brak świeżych bułek, false = Kajzerka padła
+  // koniec zmiany: true = 21:00 (wynik to liczba świeżych bułek), false = Kajzerka padła
+  function bestLine() {
+    if (bestShift < TUNING.shiftSeconds) return bestShift > 0 ? `REKORD: KAJZERKA DOTRWAŁA DO ${clockAt(bestShift)}` : '';
+    return `REKORD: ZMIANA DO 21:00, NAJWIĘCEJ URATOWANYCH BUŁEK: ${bestSaved}`;
+  }
   function triggerGameOver(result) {
     if (state === 'over') return;
     state = 'over';
@@ -4047,19 +4086,18 @@
     if (shiftT > bestShift) {
       bestShift = Math.min(shiftT, TUNING.shiftSeconds);
       try { localStorage.setItem(BEST_KEY, String(bestShift)); } catch (e) {}
-      updateBestUI();
     }
+    if (result === true && fresh > bestSaved) {
+      bestSaved = fresh;
+      try { localStorage.setItem(BEST_SAVED_KEY, String(bestSaved)); } catch (e) {}
+    }
+    updateBestUI();
     const stats = `Odpędzone klientki: ${babasDriven}. Rozbite Zombie-Bułki: ${zombiesSlain}. Okruchy Zakwasu: ${player.crumbs}.`;
     if (result === true) {
       sfx.victory();
       $('overKicker').textContent = '21:00 • ZAMKNIĘCIE SKLEPU';
-      $('overTitle').textContent = 'Półka obroniona do zamknięcia!';
-      $('overDesc').textContent = `Świeże bułki na półce: ${fresh}. ${stats}`;
-    } else if (result === 'shelf') {
-      tone(110, 1.2, 'sawtooth', 0.1, 40);
-      $('overKicker').textContent = `${shiftClock()} • PIĘKNO ZNISZCZONE BEZ SKRUCHY`;
-      $('overTitle').textContent = 'Wszystkie bułki wymacane';
-      $('overDesc').textContent = `Na półce nie została ani jedna świeża bułka. ${stats}`;
+      $('overTitle').textContent = fresh > 0 ? `Uratowane bułki: ${fresh}` : 'Zmiana przetrwana, ale półka wymacana';
+      $('overDesc').textContent = `Kajzerka dotrwała do zamknięcia. ${stats}`;
     } else {
       tone(125, 1.0, 'sawtooth', 0.1, 44);
       $('overKicker').textContent = `${shiftClock()} • PIĘKNO ZNISZCZONE BEZ SKRUCHY`;
@@ -4067,9 +4105,7 @@
       $('overDesc').textContent = `Kajzerka padła o ${shiftClock()}. Świeże bułki na półce: ${fresh}. ${stats}`;
     }
     $('overQuote').textContent = pick(QUOTES);
-    $('overBest').textContent = bestShift >= TUNING.shiftSeconds
-      ? 'REKORD: PÓŁKA OBRONIONA DO ZAMKNIĘCIA'
-      : `REKORD: DO ${clockAt(bestShift)}`;
+    $('overBest').textContent = bestLine();
     $('overScreen').hidden = false;
   }
 
