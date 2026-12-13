@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<!--
+  Bułki w markecie („Pieczywo Souls”): arcadowy Souls-like 2.5D/3D w gablocie z pieczywem
+  Wiersz źródłowy: wiersz o babach w markecie („Starsza pani w berecie / maca bułki w markecie…”)
+-->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#060707">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Bułki w markecie: Pieczywo Souls</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500;1,700&family=Oswald:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#040505;color:#ece2d2;overflow:hidden;
+  font-family:"Cormorant Garamond",Georgia,serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{display:grid;place-items:center}
+#game{position:relative;width:min(100vw,calc(100dvh*16/9));aspect-ratio:16/9;container-type:inline-size;
+  background:#070908;overflow:hidden;box-shadow:0 0 80px rgba(0,0,0,.96)}
+#stage{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+
+.vignette{position:absolute;inset:0;pointer-events:none;z-index:2;
+  background:radial-gradient(ellipse at 50% 54%,transparent 44%,rgba(3,5,4,.88) 100%);
+  transition:box-shadow .2s ease}
+.vignette.rot{box-shadow:inset 0 0 8cqw rgba(120,185,32,.62)}
+.vignette.hit{box-shadow:inset 0 0 12cqw rgba(195,32,20,.86)}
+.vignette.parry{box-shadow:inset 0 0 9cqw rgba(245,205,105,.75)}
+.grain{position:absolute;inset:0;pointer-events:none;z-index:2;opacity:.05;mix-blend-mode:overlay;
+  background-image:radial-gradient(rgba(255,255,255,.75) 1px,transparent 0);background-size:3px 3px}
+
+/* HUD GRACZA */
+.hud-top{position:absolute;inset:0 0 auto 0;display:flex;justify-content:space-between;align-items:flex-start;
+  padding:1.2cqw 1.8cqw;pointer-events:none;z-index:3;font-family:"Oswald",sans-serif;letter-spacing:.07em}
+.souls-bars{display:flex;flex-direction:column;gap:.4cqw;width:24cqw}
+.b-row{display:flex;align-items:center;gap:.55cqw}
+.b-lbl{width:5cqw;font-size:.96cqw;color:rgba(232,220,200,.78);text-transform:uppercase}
+.s-bar{flex:1;height:.78cqw;background:rgba(10,10,10,.9);border:1px solid rgba(215,195,160,.38);position:relative;overflow:hidden;
+  box-shadow:0 2px 8px rgba(0,0,0,.8)}
+.s-bar i{display:block;height:100%;transition:width .08s linear}
+.s-bar.hp i{background:linear-gradient(90deg,#6e1914,#c93b2b 70%,#e88b5a);box-shadow:0 0 8px rgba(201,59,43,.6)}
+.s-bar.stamina{height:.58cqw}
+.s-bar.stamina i{background:linear-gradient(90deg,#2d6134,#68b84c);box-shadow:0 0 6px rgba(104,184,76,.5)}
+
+.quick-slots{display:flex;gap:.55cqw;margin-top:.32cqw;flex-wrap:wrap}
+.slot{background:rgba(12,11,10,.84);border:1px solid rgba(220,192,142,.38);padding:.28cqw .62cqw;
+  font-size:.98cqw;color:#ebd8b5;display:flex;align-items:center;gap:.36cqw;box-shadow:0 3px 10px rgba(0,0,0,.7)}
+.slot b{color:#ffbe5c;font-weight:600}
+.slot.cd{opacity:.42;border-color:rgba(150,140,125,.25)}
+
+/* Prawy górny róg: licznik Okruchów Zakwasu (Dusz) i pora dnia */
+.hud-right{display:flex;flex-direction:column;align-items:flex-end;gap:.35cqw;padding-right:9.6cqw}
+.souls-box{background:rgba(14,11,8,.85);border:1px solid rgba(235,195,110,.45);padding:.32cqw .85cqw;
+  font-size:1.25cqw;color:#ffd984;display:flex;align-items:center;gap:.45cqw;box-shadow:0 3px 12px rgba(0,0,0,.8)}
+.souls-box small{font-size:.88cqw;color:#c7b493}
+.build-tag{font-size:1.04cqw;color:#e6CFA8;text-transform:uppercase}
+.zomb-tag{font-size:.95cqw;color:#a5c96b;text-transform:uppercase}
+
+/* Pasek statusu BAKTERII STAROBABU */
+.rot-wrap{position:absolute;left:50%;top:1.4cqw;transform:translateX(-50%);z-index:3;pointer-events:none;
+  text-align:center;width:21cqw;opacity:0;transition:opacity .2s}
+.rot-wrap.on{opacity:1}
+.rot-lbl{font-family:"Oswald",sans-serif;font-size:.94cqw;letter-spacing:.14em;color:#a8db48;text-transform:uppercase;
+  text-shadow:0 1px 6px #000;margin-bottom:.2cqw}
+.rot-lbl.active{color:#d8ff59;animation:pulseRot .42s infinite alternate}
+.rot-bar{width:100%;height:.52cqw;background:rgba(10,14,8,.88);border:1px solid rgba(155,210,65,.45)}
+.rot-bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#527a1c,#b6f235)}
+@keyframes pulseRot{from{opacity:.7}to{opacity:1}}
+
+.sys-btns{position:absolute;right:1.4cqw;top:1.2cqw;display:flex;gap:.45cqw;z-index:5}
+.sys-btns button{pointer-events:auto;font-family:"Oswald",sans-serif;font-size:1.02cqw;letter-spacing:.08em;
+  color:rgba(232,223,209,.82);background:rgba(10,12,11,.72);border:1px solid rgba(232,223,209,.25);
+  padding:.35cqw .68cqw;cursor:pointer}
+.sys-btns button:hover{border-color:#dcc08e;color:#fff}
+
+/* Pasek Bossa / Oblężenia */
+.boss-hud{position:absolute;left:50%;bottom:2cqw;transform:translateX(-50%);width:56cqw;z-index:3;pointer-events:none}
+.boss-hud[hidden]{display:none}
+.boss-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:.28cqw;
+  text-shadow:0 2px 10px #000,0 0 5px #000}
+.boss-name{font-size:1.85cqw;font-weight:700;letter-spacing:.04em;color:#efe2cc}
+.boss-sub{font-family:"Oswald",sans-serif;font-size:.95cqw;letter-spacing:.13em;color:#c9a978;text-transform:uppercase}
+.boss-hp{width:100%;height:.9cqw;background:rgba(10,8,8,.92);border:1px solid rgba(205,178,132,.48);box-shadow:0 4px 18px rgba(0,0,0,.9)}
+.boss-hp i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#59110e,#a8231d 65%,#d64937);transition:width .1s}
+.boss-posture{width:76%;height:.4cqw;margin:.26cqw auto 0;background:rgba(14,12,10,.88);border:1px solid rgba(225,190,115,.32)}
+.boss-posture i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#b8862d,#ffe07d);
+  box-shadow:0 0 8px rgba(255,215,100,.6);transition:width .08s}
+
+.climb-banner{position:absolute;left:50%;top:14.2cqw;transform:translateX(-50%);z-index:4;pointer-events:none;
+  font-family:"Oswald",sans-serif;font-size:1.18cqw;letter-spacing:.1em;text-transform:uppercase;
+  color:#ffe39e;background:rgba(14,10,7,.88);border:1px solid rgba(240,196,105,.6);
+  padding:.38cqw 1.25cqw;box-shadow:0 4px 20px rgba(0,0,0,.8);white-space:nowrap}
+.climb-banner[hidden]{display:none}
+.climb-banner.guillotine{color:#ff8f73;border-color:#ff6b4a;animation:pulseRot .28s infinite alternate}
+
+.souls-banner{position:absolute;inset:35% 0 auto 0;z-index:5;pointer-events:none;text-align:center;
+  background:linear-gradient(90deg,transparent,rgba(5,4,4,.9) 22%,rgba(5,4,4,.9) 78%,transparent);
+  padding:1.4cqw 0;opacity:0;transform:scale(.96);transition:opacity .45s,transform .55s}
+.souls-banner.on{opacity:1;transform:scale(1)}
+.souls-banner b{display:block;font-size:4.2cqw;font-weight:700;letter-spacing:.16em;text-transform:uppercase;
+  color:#e8c87d;text-shadow:0 0 28px rgba(232,190,95,.45),0 4px 16px #000}
+.souls-banner.dead b{color:#c93828;text-shadow:0 0 28px rgba(200,40,25,.5),0 4px 16px #000}
+.souls-banner span{display:block;font-size:1.4cqw;font-style:italic;color:#cfc2ae;margin-top:.2cqw}
+
+.struggle{position:absolute;left:50%;top:62%;transform:translate(-50%,-50%);z-index:5;pointer-events:none;
+  text-align:center;background:rgba(14,6,5,.9);border:1px solid rgba(230,75,55,.75);padding:.9cqw 2cqw}
+.struggle[hidden]{display:none}
+.struggle b{display:block;font-family:"Oswald",sans-serif;font-size:1.85cqw;letter-spacing:.12em;color:#ff6e54}
+.struggle span{display:block;font-size:1.25cqw;font-style:italic;color:#f0ddd4;margin-bottom:.42cqw}
+.struggle-bar{width:20cqw;height:.65cqw;background:#240d0a;border:1px solid rgba(255,140,120,.45);margin:0 auto}
+.struggle-bar i{display:block;height:100%;width:25%;background:linear-gradient(90deg,#e04832,#ffd06b)}
+
+.whisper{position:absolute;left:50%;bottom:9cqw;transform:translateX(-50%);z-index:4;pointer-events:none;
+  font-size:1.68cqw;font-style:italic;color:#efe3cf;text-shadow:0 2px 12px #000,0 0 6px #000;opacity:0;white-space:nowrap}
+.whisper.on{animation:whisp 2.3s ease-out forwards}
+@keyframes whisp{0%{opacity:0;transform:translate(-50%,.5cqw)}14%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-.4cqw)}}
+
+/* Dotyk */
+.touch-ui{position:absolute;inset:auto 0 0 0;height:38cqw;pointer-events:none;z-index:4;display:none}
+#game.mobile .touch-ui{display:block}
+.stick-zone{position:absolute;left:2.2cqw;bottom:2.5cqw;width:15.5cqw;height:15.5cqw;border-radius:50%;
+  background:rgba(230,215,190,.07);border:1px solid rgba(230,215,190,.28);pointer-events:auto;touch-action:none}
+.stick-knob{position:absolute;left:50%;top:50%;width:6cqw;height:6cqw;margin:-3cqw 0 0 -3cqw;border-radius:50%;
+  background:rgba(220,185,130,.48);border:1px solid rgba(255,240,215,.7);pointer-events:none}
+.act-btns{position:absolute;right:2cqw;bottom:2.2cqw;display:grid;grid-template-columns:repeat(3,8.2cqw);gap:.8cqw;pointer-events:auto}
+.act-btns button{height:8.2cqw;border-radius:50%;font-family:"Oswald",sans-serif;font-size:1.25cqw;letter-spacing:.06em;
+  color:#efe5d6;background:rgba(18,15,12,.82);border:1px solid rgba(235,210,165,.48);cursor:pointer;touch-action:none}
+#btnAtk{background:rgba(135,36,24,.78);border-color:#ff9b82}
+#btnRoll{border-color:#9be06c}
+
+/* Ekrany nakładkowe */
+.screen{position:absolute;inset:0;display:grid;place-items:center;text-align:center;
+  background:radial-gradient(ellipse at 50% 48%,rgba(14,16,14,.82),rgba(3,4,4,.97));
+  padding:2cqw;z-index:6;backdrop-filter:blur(3px);overflow-y:auto}
+.screen[hidden]{display:none}
+.panel{max-width:88cqw;width:100%}
+.kicker{font-family:"Oswald",sans-serif;font-size:.98cqw;letter-spacing:.26em;text-transform:uppercase;color:#99ad84;margin-bottom:.3cqw}
+.screen h1{font-size:4.6cqw;font-weight:700;line-height:1.02;margin:0 0 .55cqw;color:#efe2cc;text-shadow:0 6px 26px #000}
+.screen h2{font-size:3.2cqw;font-weight:700;margin:0 0 .4cqw;color:#ebd9bc}
+.verse{display:inline-block;border-top:1px solid rgba(175,195,145,.26);border-bottom:1px solid rgba(175,195,145,.26);
+  padding:.55cqw 1.6cqw;margin:.1cqw auto .85cqw;font-size:1.55cqw;font-style:italic;line-height:1.42;color:#cad9b8}
+.ctrl-line{font-family:"Oswald",sans-serif;font-size:1cqw;letter-spacing:.07em;text-transform:uppercase;
+  color:rgba(215,204,186,.74);margin-bottom:.9cqw;line-height:1.55}
+.ctrl-line kbd{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.24);padding:.06cqw .4cqw;color:#ebd0a0;font-family:inherit}
+
+.title-lead{font-size:1.55cqw;color:#ddd0bb;max-width:62cqw;margin:0 auto 1.1cqw;line-height:1.45}
+
+/* ZWIASTUN: pasy kadru, napisy, tytuł końcowy */
+#game.cine .hud-top,#game.cine .sys-btns,#game.cine .touch-ui,#game.cine .rot-wrap,#game.cine .boss-hud,
+#game.cine .climb-banner,#game.cine .whisper,#game.cine .souls-banner{display:none}
+.cine-bars{position:absolute;inset:0;pointer-events:none;z-index:5;display:none}
+#game.cine .cine-bars{display:block}
+.cine-bars::before,.cine-bars::after{content:"";position:absolute;left:0;right:0;height:9.5%;background:#000}
+.cine-bars::before{top:0}.cine-bars::after{bottom:0}
+.cine-cap{position:absolute;left:50%;bottom:12.5%;transform:translateX(-50%);width:76cqw;text-align:center;z-index:6;
+  pointer-events:none;font-size:2.15cqw;font-style:italic;line-height:1.35;color:#f1e6d2;
+  text-shadow:0 2px 14px #000,0 0 6px #000;opacity:0;transition:opacity .45s ease}
+.cine-cap.on{opacity:1}
+.cine-title{position:absolute;inset:0;display:grid;place-items:center;align-content:center;z-index:6;pointer-events:none;
+  text-align:center;opacity:0;transition:opacity .7s ease}
+.cine-title.on{opacity:1}
+.cine-title b{display:block;font-family:"Oswald",sans-serif;font-weight:600;font-size:6.2cqw;letter-spacing:.32em;color:#e8c87d;
+  text-shadow:0 0 34px rgba(232,190,95,.45),0 6px 22px #000;padding-left:.32em}
+.cine-title span{display:block;font-size:2.4cqw;font-style:italic;color:#d9ccb6;margin-top:.4cqw;text-shadow:0 3px 14px #000}
+.cine-skip{position:absolute;right:2cqw;bottom:2.4%;z-index:7;display:none;pointer-events:auto;cursor:pointer;
+  font-family:"Oswald",sans-serif;font-size:1cqw;letter-spacing:.14em;color:rgba(232,223,209,.7);
+  background:transparent;border:1px solid rgba(232,223,209,.3);padding:.3cqw .8cqw}
+#game.cine .cine-skip{display:block}
+
+.btn-row{display:flex;justify-content:center;flex-wrap:wrap;gap:1cqw}
+.screen button{font-family:"Oswald",sans-serif;font-size:1.4cqw;letter-spacing:.14em;text-transform:uppercase;
+  color:#0c0d0b;background:#dcc08e;border:1px solid #f5e4c3;padding:.7cqw 2.2cqw;cursor:pointer;
+  box-shadow:0 6px 22px rgba(0,0,0,.65)}
+.screen button:hover{background:#ecd5aa}
+.screen button.ghost{background:transparent;color:rgba(232,223,209,.82);border:1px solid rgba(232,223,209,.3);box-shadow:none}
+.screen button.ghost:hover{border-color:#fff;color:#fff}
+.best-line{font-family:"Oswald",sans-serif;font-size:1.05cqw;letter-spacing:.14em;color:#a8cc5c;margin-top:.7cqw;text-transform:uppercase}
+
+/* Napisy w przestrzeni ekranu: obrażenia, KRYTYK!, PAROWANIE!, PRZEŁAMANIE! */
+.fx-layer{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+.pop{position:absolute;left:0;top:0;transform:translate(-50%,-50%);opacity:0;white-space:nowrap;
+  font-family:"Oswald",sans-serif;font-weight:600;letter-spacing:.06em;font-size:1.5cqw;color:#efe6d4;
+  text-shadow:0 0 .25cqw #000,0 .12cqw .45cqw #000,0 0 1.2cqw rgba(0,0,0,.7)}
+.pop.on{animation:popRise .95s cubic-bezier(.2,.9,.3,1) forwards}
+.pop.small{font-size:1.1cqw;color:#cfe39a}
+.pop.crit{font-size:2.1cqw;color:#ffd56a}
+.pop.gold{font-size:1.45cqw;color:#ffcf5a;letter-spacing:.14em}
+.pop.parry{font-size:2.3cqw;color:#fff1c2;letter-spacing:.2em;text-shadow:0 0 .3cqw #000,0 0 1.6cqw rgba(255,215,120,.75)}
+.pop.hurt{font-size:1.35cqw;color:#ff7563}
+.pop.heal{font-size:1.5cqw;color:#b4ec78}
+.pop.big{font-size:2.7cqw;color:#fff4e2}
+.pop.break{font-size:3.1cqw;color:#ff8752;letter-spacing:.12em;text-shadow:0 0 .3cqw #000,0 0 2cqw rgba(255,90,40,.7)}
+.pop.exec{font-size:3.8cqw;color:#ff3b2b;letter-spacing:.16em;text-shadow:0 0 .35cqw #000,0 0 2.4cqw rgba(200,20,10,.85)}
+.pop.big.on,.pop.break.on,.pop.exec.on{animation:popPunch 1.5s cubic-bezier(.2,.9,.3,1) forwards}
+@keyframes popRise{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.18)}24%{transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-75%) scale(.95)}}
+@keyframes popPunch{0%{opacity:0;transform:translate(-50%,-50%) scale(2.2)}10%{opacity:1;transform:translate(-50%,-50%) scale(.92)}18%{transform:translate(-50%,-50%) scale(1.06)}26%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%) scale(1)}}
+
+#rotate{position:fixed;inset:0;display:none;place-items:center;text-align:center;background:#050606;z-index:9;
+  font-family:"Oswald",sans-serif;letter-spacing:.12em;font-size:15px;line-height:2;padding:24px;color:#dcc08e}
+@media (orientation:portrait) and (pointer:coarse){#rotate{display:grid}}
+</style>
+</head>
+<body>
+<div id="game">
+  <canvas id="stage" aria-label="Gablota z pieczywem"></canvas>
+  <div class="vignette" id="vignette"></div>
+  <div class="grain"></div>
+
+  <!-- HUD -->
+  <div class="hud-top">
+    <div class="souls-bars">
+      <div class="b-row"><span class="b-lbl">CHRUPKOŚĆ</span><div class="s-bar hp"><i id="hpI" style="width:100%"></i></div></div>
+      <div class="b-row"><span class="b-lbl">ZAKWAS</span><div class="s-bar stamina"><i id="stI" style="width:100%"></i></div></div>
+      <div class="quick-slots">
+        <div class="slot" id="steamSlot">🔥 PARA <b id="steamCnt">×3</b> <small>[Q]</small></div>
+        <div class="slot" id="skillSlot">⚡ <span id="skillName">MĄKA</span> <small>[R]</small></div>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <div class="souls-box"><small>OKRUCHY ZAKWASU</small> <b id="crumbsTxt">0</b></div>
+      <div class="build-tag" id="buildTag">KAJZERKA POZ. 1 • 07:00 OTWARCIE</div>
+      <div class="zomb-tag" id="zombTag">ZOMBIE-GNIOTY: 0</div>
+    </div>
+  </div>
+
+  <div class="rot-wrap" id="rotWrap">
+    <div class="rot-lbl" id="rotLbl">BAKTERIA STAROBABU</div>
+    <div class="rot-bar"><i id="rotI"></i></div>
+  </div>
+
+  <div class="sys-btns">
+    <button type="button" id="muteB">DŹWIĘK: WŁ</button>
+    <button type="button" id="pauseB">PAUZA</button>
+  </div>
+
+  <div class="climb-banner" id="climbBanner" hidden></div>
+
+  <div class="boss-hud" id="bossHud" hidden>
+    <div class="boss-head">
+      <span class="boss-name" id="bossName"></span>
+      <span class="boss-sub" id="bossSub"></span>
+    </div>
+    <div class="boss-hp"><i id="bossHpI"></i></div>
+    <div class="boss-posture"><i id="bossPostI"></i></div>
+  </div>
+
+  <div class="souls-banner" id="soulsBanner"><b id="sbTitle"></b><span id="sbSub"></span></div>
+
+  <div class="struggle" id="struggleBox" hidden>
+    <b id="struggleTitle">PRZYCIŚNIĘTA DŁONIĄ!</b>
+    <span id="struggleHint">Wyrywaj się: SPACJA / LPM / J!</span>
+    <div class="struggle-bar"><i id="struggleI"></i></div>
+  </div>
+
+  <div class="whisper" id="whisper"></div>
+  <div class="fx-layer" id="fxLayer"></div>
+  <div class="cine-bars"></div>
+  <div class="cine-cap" id="cineCap"></div>
+  <div class="cine-title" id="cineTitle"><b>RUCH OPORU</b><span>Bułki w markecie</span></div>
+  <button type="button" class="cine-skip" id="cineSkip">POMIŃ [SPACJA]</button>
+
+  <!-- Dotyk -->
+  <div class="touch-ui" id="touchUi">
+    <div class="stick-zone" id="stickZone"><div class="stick-knob" id="stickKnob"></div></div>
+    <div class="act-btns">
+      <button type="button" id="btnSteam">PARA</button>
+      <button type="button" id="btnSkill">SKILL</button>
+      <button type="button" id="btnParry">GARDA</button>
+      <button type="button" id="btnRoll">UNIK</button>
+      <button type="button" id="btnJump">SKOK</button>
+      <button type="button" id="btnAtk">CIOS</button>
+    </div>
+  </div>
+
+  <!-- Ekran startowy + wybór klasy -->
+  <div class="screen" id="titleScreen">
+    <div class="panel">
+      <div class="kicker">DZIAŁ PIECZYWA LUZEM • 07:00 DO 21:00</div>
+      <h1>Bułki w markecie</h1>
+      <div class="verse">
+        „Starsza pani w berecie maca bułki w markecie. Brudne, chciwe paluchy niszczą piękno bez skruchy.<br>
+        Boję się zarazić bakterią starobabu…”
+      </div>
+
+      <p class="title-lead">Baby w beretach nieśmiało macają bułki, a każda dotknięta łapie bakterię starobabu i zaraża sąsiadki. Kajzerka zakłada ruch oporu i broni półki od otwarcia do zamknięcia sklepu. Wystarczy, że do 21:00 przetrwa choć jedna świeża bułka.</p>
+
+      <div class="ctrl-line">
+        Ruch: <kbd>WASD</kbd> • Skok: <kbd>Spacja</kbd> • Unik: <kbd>Shift</kbd> • Cios: <kbd>LPM</kbd>/<kbd>J</kbd> •
+        Parowanie: <kbd>PPM</kbd>/<kbd>K</kbd> • Para: <kbd>Q</kbd> • Skill: <kbd>R</kbd><br>
+        Pułapki: <b>Szczypce na żyłce</b> (rozbujaj ciosem, trafią w knykcie) • <b>Klapka-Gilotyna</b> (po łupnięciu pięścią łapa leży na deskach: wbiegnij po rękawie i zrzuć klapkę) • <b>Flegma i przyciśnięcie</b> (nie ranią, ale unieruchamiają: stukaj, żeby się uwolnić)
+      </div>
+
+      <div class="btn-row">
+        <button type="button" id="startB">OTWÓRZ SKLEP (07:00)</button>
+        <button type="button" id="trailerB" class="ghost">ZWIASTUN</button>
+        <button type="button" id="modeB" class="ghost">TRYB: KOMPUTER</button>
+      </div>
+      <div class="best-line" id="bestTxt"></div>
+    </div>
+  </div>
+
+  <!-- Pauza -->
+  <div class="screen" id="pauseScreen" hidden>
+    <div class="panel">
+      <h2>Pauza w gablocie</h2>
+      <div class="btn-row">
+        <button type="button" id="resumeB">WRÓĆ DO WALKI</button>
+        <button type="button" id="restartP" class="ghost">OD NOWA</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Koniec -->
+  <div class="screen" id="overScreen" hidden>
+    <div class="panel">
+      <div class="kicker" id="overKicker">PIĘKNO ZNISZCZONE BEZ SKRUCHY</div>
+      <h2 id="overTitle">Wymiętolona na gniota</h2>
+      <p style="font-size:1.6cqw;color:#e2d5c1;max-width:62cqw;margin:0 auto .9cqw" id="overDesc"></p>
+      <div class="verse" id="overQuote"></div>
+      <div class="best-line" id="overBest"></div>
+      <div class="btn-row" style="margin-top:1.1cqw">
+        <button type="button" id="againB">NOWY WYPIEK</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="rotate"><div>↻<br>OBRÓĆ TELEFON POZIOMO</div></div>
+
+<script src="three.min.js"></script>
+<script src="obrazy.js"></script>
+<script src="gra.js"></script>
+</body>
+</html>
